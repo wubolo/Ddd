@@ -19,10 +19,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p sf app/src/main/jniLibs/arm64-v8a
-          gh release download --repo official-stockfish/Stockfish --pattern 'stockfish-android-armv8.tar' --dir sf || gh release download --repo official-stockfish/Stockfish --pattern '*android*armv8*.tar' --dir sf
-          for f in sf/*.tar; do tar -xf "$f" -C sf; done
-          BIN=$(find sf -type f -name 'stockfish*' ! -name '*.tar' | head -n1)
+          echo "Assets of the latest release:"
+          gh release view --repo official-stockfish/Stockfish --json assets -q '.assets[].name' || true
+          for tag in $(gh release list --repo official-stockfish/Stockfish --limit 20 --json tagName -q '.[].tagName'); do
+            if gh release download "$tag" --repo official-stockfish/Stockfish --pattern '*android*armv8*' --dir sf 2>/dev/null; then
+              echo "Using release $tag"
+              break
+            fi
+          done
+          ls -la sf
+          for f in sf/*.tar; do if [ -e "$f" ]; then tar -xf "$f" -C sf; fi; done
+          for f in sf/*.zip; do if [ -e "$f" ]; then unzip -q -o "$f" -d sf; fi; done
+          BIN=$(find sf -type f -iname '*stockfish*' ! -iname '*.tar' ! -iname '*.zip' ! -iname '*.txt' ! -iname '*.md' | head -n1)
           echo "Binary: $BIN"
+          test -n "$BIN"
           cp "$BIN" app/src/main/jniLibs/arm64-v8a/libstockfish.so
       - uses: gradle/actions/setup-gradle@v4
         with:
